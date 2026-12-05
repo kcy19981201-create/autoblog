@@ -1,0 +1,176 @@
+---
+title: 퀀트 공부 일기 #16 - 금리 캡과 플로어
+labels: 퀀트 공부 일기, 금융공학, 금리 파생상품
+---
+<p><strong>2026년 12월 6일.</strong></p>
+<p><a href="https://quantlib-diary.blogspot.com/2026/11/15.html">#15</a>에서 헐-화이트 모형의 파라미터 a 와 σ 는 "스왑션이나 캡 가격에 맞춘다"고 적고 넘어갔다. 오늘은 그 캡이다. <strong>금리 캡(cap)</strong>은 변동금리가 행사금리를 넘는 만큼을 매 기간 돌려주는 옵션이고, <strong>플로어(floor)</strong>는 반대로 행사금리 아래로 내려간 만큼을 돌려준다. 둘 다 기간마다 하나씩 붙은 작은 옵션(캡렛, 플로어렛)의 묶음이라, 하나만 평가할 줄 알면 나머지는 더하기다. 전체 지도는 <a href="https://quantlib-diary.blogspot.com/2026/10/0.html">#0 프롤로그</a>에 있다.</p>
+<!--card:idea-->
+
+<h2>직관: 변동금리에 천장과 바닥을 다는 보험</h2>
+<p>CD 91일물에 연동된 변동금리로 3년 동안 분기마다 이자를 낸다고 하자. 금리가 오르면 이자가 늘어난다. 캡을 사 두면 분기마다 CD 금리가 행사금리 K 를 넘을 때 (CD − K) × 기간 × 명목만큼 받으니, 실제 부담 금리가 K 에서 멈춘다. 천장이다. 반대로 변동금리 자산을 들고 있는 쪽은 금리가 떨어질까 걱정이니 플로어를 산다. 바닥이다.</p>
+<p>캡을 사면서 낮은 행사금리의 플로어를 팔면 받은 프리미엄으로 캡 비용을 줄일 수 있다. 부담 금리가 두 행사금리 사이에 갇히는 이 조합을 <strong>칼라(collar)</strong>라고 부른다. 금리가 바닥 아래로 내려가도 혜택을 못 보는 대신 보험료가 싸진다.</p>
+<p>오늘 쓸 숫자는 <strong>2026년 12월 4일(금) 장 마감</strong> 기준이다. 스페셜타임스 보도로 국고채 2년 3.764%, 3년 3.741%, 5년 3.816%, 10년 3.929% 였고 하루에 1.8~2.7bp 내렸다. CD 91일물은 3.410% 로 보합이었다. 한국은행 기준금리는 11월 26일 연 3.25% 로 올라 있다. CD 금리가 기준금리보다 16bp 높다는 건 시장이 단기 금리가 더 오를 가능성을 일부 반영하고 있다는 뜻이다.</p>
+
+<h2>수식: 캡렛 하나는 선도금리에 대한 콜옵션</h2>
+<p>기간 [t_(i−1), t_i] 의 캡렛은 기간 시작 시점 t_(i−1) 에 금리 L 이 정해지고, 기간 끝 t_i 에 다음 금액을 지급한다.</p>
+<pre><code>캡렛 지급액 = N · τ · max(L − K, 0)      τ = 기간 길이(연 단위, 분기면 약 0.25)
+플로어렛 지급액 = N · τ · max(K − L, 0)
+캡 = Σ 캡렛,  플로어 = Σ 플로어렛</code></pre>
+<p>지급 시점 t_i 에 만기가 맞는 할인채를 기준 자산(numeraire)으로 잡으면, 그 측도(t_i-선도측도) 아래에서 선도금리 F 는 마팅게일이다. 마팅게일은 "앞으로의 기댓값이 지금 값과 같은 과정"이라는 뜻이다. 그러면 캡렛 가격은 P(0,t_i) × N τ × E[max(L − K, 0)] 이 되고, 남은 일은 L 의 분포를 정하는 것뿐이다. 블랙숄즈(<a href="https://quantlib-diary.blogspot.com/2026/10/5_01857029615.html">#5</a>)에서 주가 자리에 선도금리를 넣은 구조다.</p>
+<p>분포를 무엇으로 두느냐에 따라 공식이 둘로 갈린다.</p>
+<ul>
+<li><strong>블랙(로그정규)</strong>: F 가 기하 브라운 운동. 금리가 음수가 될 수 없고, 변동성 σB 는 % 단위(예: 25%).</li>
+<li><strong>바슐리에(정규)</strong>: dF = σN dW. 금리가 음수가 될 수 있고, 변동성 σN 는 %p 단위(예: 0.80%p = 80bp). 2010년대 마이너스 금리 이후 시장 호가는 이쪽이 표준처럼 됐다.</li>
+</ul>
+<p>바슐리에 캡렛 공식은 다음과 같다. Φ 는 표준정규 누적분포, φ 는 밀도, T 는 금리 확정 시점까지의 기간이다.</p>
+<pre><code>d = (F − K) / (σN √T)
+캡렛 = N · τ · P(0,t_i) · [ (F − K)·Φ(d) + σN √T · φ(d) ]
+플로어렛 = N · τ · P(0,t_i) · [ (K − F)·Φ(−d) + σN √T · φ(d) ]</code></pre>
+<p>두 식을 빼면 σ 항이 사라지고 N τ P (F − K) 만 남는다. 즉 <strong>캡 − 플로어 = 고정금리 K 를 내고 변동금리를 받는 스왑</strong>이다. 모형과 상관없이 성립하는 무차익 관계라, 코드가 맞는지 확인하는 첫 검사로 쓴다(스왑 평가는 <a href="https://quantlib-diary.blogspot.com/2026/11/12.html">#12</a>).</p>
+<!--card:compare-->
+
+<h2>예시 숫자와 가정</h2>
+<ul>
+<li>곡선: 12월 4일 CD 91일물(3개월)과 국고채 2·3·5·10년 금리를 <strong>연속복리 제로금리로 그대로 쓴다고 가정</strong>하고 선형 보간했다. 실제 원화 캡 평가는 CD 연동 금리스왑(IRS) 곡선을 부트스트래핑해서 쓴다(<a href="https://quantlib-diary.blogspot.com/2026/11/11_0480610742.html">#11</a>). 오늘은 기법을 보는 게 목적이다.</li>
+<li>상품: CD91 연동 3년 캡, 분기 지급, 명목 100억 원. 행사금리 4.0%. 플로어는 행사금리 3.0%.</li>
+<li>변동성: 정규변동성 σN = 0.80%p 를 모든 캡렛에 똑같이 준다(flat vol). <strong>시장 호가가 아닌 가정값</strong>이다.</li>
+</ul>
+
+<h2>파이썬과 QuantLib으로 확인</h2>
+<pre><code>import numpy as np
+import QuantLib as ql
+
+today = ql.Date(6, 12, 2026); ql.Settings.instance().evaluationDate = today
+dc = ql.Actual365Fixed(); cal = ql.NullCalendar()
+# [0] 2026-12-04 CD91 3.410%, 국고채 2/3/5/10년을 연속복리 제로금리로 근사 (가정)
+tenors = [ql.Period(3, ql.Months), ql.Period(2, ql.Years), ql.Period(3, ql.Years),
+          ql.Period(5, ql.Years), ql.Period(10, ql.Years)]
+ylds = [3.410, 3.764, 3.741, 3.816, 3.929]
+dates = [today] + [today + p for p in tenors]
+zr = [ylds[0]/100] + [y/100 for y in ylds]
+curve = ql.ZeroCurve(dates, zr, dc, cal, ql.Linear(), ql.Continuous)
+curve.enableExtrapolation()
+ts = ql.YieldTermStructureHandle(curve)
+cd91 = ql.IborIndex(&quot;CD91&quot;, ql.Period(3, ql.Months), 0, ql.KRWCurrency(), cal,
+                    ql.Unadjusted, False, dc, ts)
+
+N = 10_000_000_000
+sch = ql.Schedule(today, today + ql.Period(3, ql.Years), ql.Period(3, ql.Months), cal,
+                  ql.Unadjusted, ql.Unadjusted, ql.DateGeneration.Forward, False)
+leg = ql.IborLeg([N], sch, cd91)
+fwds = [ql.as_floating_rate_coupon(c).indexFixing() for c in leg]
+print(f&quot;[0] 분기 CD 선도금리 {len(fwds)}개: 첫 {fwds[0]*100:.3f}%, 4번째 {fwds[3]*100:.3f}%, 마지막 {fwds[-1]*100:.3f}%, 평균 {np.mean(fwds)*100:.3f}%&quot;)
+
+# [1] 정규(바슐리에) 변동성 0.80%p 가정, 3년 캡 K=4.0%, 플로어 K=3.0%
+nvol = 0.0080
+def norm_engine(v): return ql.BachelierCapFloorEngine(ts, ql.QuoteHandle(ql.SimpleQuote(v)))
+cap = ql.Cap(leg, [0.04]); flr = ql.Floor(leg, [0.03])
+cap.setPricingEngine(norm_engine(nvol)); flr.setPricingEngine(norm_engine(nvol))
+print(f&quot;\n[1] 바슐리에(σN=0.80%p) 3년 캡 K=4.0%: {cap.NPV()/1e8:.4f}억원 ({cap.NPV()/N*1e4:.1f}bp)&quot;)
+print(f&quot;    3년 플로어 K=3.0%: {flr.NPV()/1e8:.4f}억원 ({flr.NPV()/N*1e4:.1f}bp)&quot;)
+cl = cap.optionletsPrice()
+print(&quot;    선도(%):&quot;, &quot;, &quot;.join(f&quot;{x*100:.3f}&quot; for x in fwds)); print(&quot;    캡렛별(억원):&quot;, &quot;, &quot;.join(f&quot;{p/1e8:.4f}&quot; for p in cl))
+print(f&quot;    칼라(캡 매수+플로어 매도) 비용: {(cap.NPV()-flr.NPV())/1e8:.4f}억원&quot;)
+
+# [2] 첫 캡렛 손으로 계산
+c0 = ql.as_floating_rate_coupon(leg[1])
+F = c0.indexFixing(); tau = c0.accrualPeriod(); T = dc.yearFraction(today, c0.fixingDate())
+P = curve.discount(c0.date()); K = 0.04
+d = (F-K)/(nvol*np.sqrt(T))
+from math import erf, exp, pi, sqrt
+Phi = lambda x: 0.5*(1+erf(x/sqrt(2))); phi = lambda x: exp(-x*x/2)/sqrt(2*pi)
+hand = N*tau*P*((F-K)*Phi(d) + nvol*np.sqrt(T)*phi(d))
+print(f&quot;\n[2] 두번째 캡렛(만기 {T:.3f}년, F={F*100:.3f}%, tau={tau:.4f}, P={P:.5f}) 손계산 {hand:,.0f}원 vs QuantLib {cl[1]:,.0f}원&quot;)
+
+# [3] 캡-플로어 패리티: 같은 K에서 캡 - 플로어 = 지급 스왑
+K = 0.0375
+capK = ql.Cap(leg, [K]); flrK = ql.Floor(leg, [K])
+for o in (capK, flrK): o.setPricingEngine(norm_engine(nvol))
+fixed = ql.FixedRateLeg(sch, dc, [N], [K])
+swap = ql.Swap(fixed, leg)  # 첫 다리 지급(고정), 둘째 다리 수취(변동)
+swap.setPricingEngine(ql.DiscountingSwapEngine(ts))
+print(f&quot;\n[3] K=3.75%: 캡 {capK.NPV()/1e8:.4f} - 플로어 {flrK.NPV()/1e8:.4f} = {(capK.NPV()-flrK.NPV())/1e8:.4f}억원, 지급 스왑 {swap.NPV()/1e8:.4f}억원&quot;)
+
+# [4] 행사금리·변동성 민감도
+print(&quot;\n[4] 3년 캡 가격(억원)  행사 3.5%/4.0%/4.5%&quot;)
+for v in [0.004, 0.008, 0.012]:
+    row=[]
+    for k in [0.035, 0.04, 0.045]:
+        c = ql.Cap(leg, [k]); c.setPricingEngine(norm_engine(v)); row.append(f&quot;{c.NPV()/1e8:.4f}&quot;)
+    print(f&quot;    σN={v*100:.1f}%p: {&#x27;, &#x27;.join(row)}&quot;)
+v = 0.008
+c = ql.Cap(leg, [0.04]); c.setPricingEngine(norm_engine(v)); base=c.NPV()
+c.setPricingEngine(norm_engine(v+0.0001)); vega=(c.NPV()-base)
+print(f&quot;    베가(σN +1bp): {vega/1e4:.1f}만원&quot;)
+
+# [5] 헐-화이트(a=0.03, σ=1%)로 같은 캡
+hw = ql.HullWhite(ts, 0.03, 0.01)
+c = ql.Cap(leg, [0.04]); c.setPricingEngine(ql.AnalyticCapFloorEngine(hw))
+print(f&quot;\n[5] 헐-화이트(a=0.03, σ=1%) 3년 캡 K=4.0%: {c.NPV()/1e8:.4f}억원&quot;)
+iv = c.impliedVolatility(c.NPV(), ts, 0.01, 1e-8, 500, 1e-7, 4.0, ql.Normal)
+print(f&quot;    이 가격을 맞추는 바슐리에 정규변동성: {iv*100:.3f}%p&quot;)
+lv = c.impliedVolatility(c.NPV(), ts, 0.2, 1e-8, 500, 1e-4, 4.0, ql.ShiftedLognormal, 0.0)
+print(f&quot;    블랙(로그정규) 변동성으로는: {lv*100:.2f}%&quot;)</code></pre>
+<p>출력(QuantLib 1.44):</p>
+<pre><code>[0] 분기 CD 선도금리 12개: 첫 3.424%, 4번째 3.730%, 마지막 3.695%, 평균 3.758%
+
+[1] 바슐리에(σN=0.80%p) 3년 캡 K=4.0%: 0.7391억원 (73.9bp)
+    3년 플로어 K=3.0%: 0.2871억원 (28.7bp)
+    선도(%): 3.424, 3.526, 3.629, 3.730, 3.832, 3.934, 4.037, 4.139, 3.729, 3.718, 3.706, 3.695
+    캡렛별(억원): 0.0000, 0.0056, 0.0213, 0.0391, 0.0577, 0.0775, 0.0968, 0.1146, 0.0746, 0.0805, 0.0845, 0.0871
+    칼라(캡 매수+플로어 매도) 비용: 0.4520억원
+
+[2] 두번째 캡렛(만기 0.247년, F=3.526%, tau=0.2521, P=0.98289) 손계산 560,138원 vs QuantLib 560,138원
+
+[3] K=3.75%: 캡 1.0259 - 플로어 1.0087 = 0.0172억원, 지급 스왑 0.0172억원
+
+[4] 3년 캡 가격(억원)  행사 3.5%/4.0%/4.5%
+    σN=0.4%p: 0.9614, 0.3032, 0.0628
+    σN=0.8%p: 1.3876, 0.7391, 0.3564
+    σN=1.2%p: 1.8471, 1.2001, 0.7457
+    베가(σN +1bp): 113.4만원
+
+[5] 헐-화이트(a=0.03, σ=1%) 3년 캡 K=4.0%: 0.9453억원
+    이 가격을 맞추는 바슐리에 정규변동성: 0.980%p
+    블랙(로그정규) 변동성으로는: 25.22%</code></pre>
+<!--card:bars-->
+
+<h2>결과 읽기</h2>
+<p><strong>[0] 선도금리.</strong> 분기 CD 선도금리 12개의 평균은 3.758% 다. 그런데 모양이 이상하다. 3.424% 에서 2년 직전 4.139% 까지 오르다가 9번째 분기에 3.729% 로 뚝 떨어진다. 3개월 3.410% 와 2년 3.764% 사이를 제로금리로 선형 보간하면 그 사이 선도금리는 제로금리보다 가파르게 오르고, 2년 3.764% 에서 3년 3.741% 로 제로금리가 내려가는 구간에서는 선도금리가 확 낮아지기 때문이다. #15 에서 "보간 방법이 선도금리를 흔든다"고 쓴 게 여기서 눈으로 보인다.</p>
+<p><strong>[1] 캡과 플로어 가격.</strong> 3년 캡(K=4.0%)은 0.7391억 원, 명목 대비 73.9bp 다. 3년 동안 평균 선도금리 3.758% 가 행사금리보다 낮으니 대부분 외가격(OTM) 캡렛이다. 캡렛별 가격을 보면 첫 캡렛은 0 이다. 첫 기간 금리는 오늘 이미 3.424% 로 정해졌고 4.0% 보다 낮으니 받을 게 없다. 그 뒤로는 만기가 길어질수록(변동성이 쌓일 시간이 길수록) 커지고, 선도금리가 가장 높은 8번째 캡렛이 0.1146억 원으로 가장 비싸다. 9번째에서 선도금리가 떨어지면서 가격도 0.0746억 원으로 꺾인다. 플로어(K=3.0%)는 0.2871억 원이라, 캡을 사고 플로어를 파는 3.0~4.0% 칼라의 비용은 0.4520억 원으로 캡 단독보다 약 39% 싸다.</p>
+<p><strong>[2] 손계산 검증.</strong> 두 번째 캡렛(금리 확정까지 0.247년, F = 3.526%, τ = 0.2521, P = 0.98289)을 위 공식에 직접 넣으면 560,138원으로 QuantLib 값과 원 단위까지 같다. 행사금리보다 47bp 낮은 외가격이라 d = (3.526 − 4.0)/(0.80 × √0.247) ≈ −1.19 이고, 값의 대부분은 φ(d) 항(시간가치)에서 나온다.</p>
+<p><strong>[3] 패리티.</strong> 행사금리를 3.75% 로 맞추면 캡 1.0259억 원 − 플로어 1.0087억 원 = 0.0172억 원이고, 고정 3.75% 를 내고 CD 를 받는 스왑의 가치도 0.0172억 원이다. 평균 선도금리 3.758% 가 3.75% 보다 살짝 높아서 스왑이 약간 플러스다. 패리티가 맞으니 할인과 선도금리 계산은 일관된다.</p>
+<p><strong>[4] 행사금리와 변동성.</strong> σN 0.80%p 에서 행사금리를 3.5% → 4.0% → 4.5% 로 올리면 가격은 1.3876 → 0.7391 → 0.3564억 원으로 떨어진다. 보험의 자기부담금을 높이는 셈이다. 변동성은 반대로 작용한다. K=4.0% 캡은 σN 0.4%p 에서 0.3032억 원, 1.2%p 에서 1.2001억 원으로 4배 가까이 된다. 외가격일수록 변동성에 대한 상대 민감도가 크다. 정규변동성이 1bp 오를 때 가격은 113.4만 원 오른다(베가). 그릭스는 <a href="https://quantlib-diary.blogspot.com/2026/10/6.html">#6</a>에서 정리했다.</p>
+<p><strong>[5] 헐-화이트와의 연결.</strong> #15 의 가정 그대로 a = 0.03, σ = 1% 인 헐-화이트로 같은 캡을 평가하면 0.9453억 원이다. 헐-화이트에서 캡렛은 할인채에 대한 풋옵션으로 바뀌어 해석해가 있다. 이 가격을 바슐리에로 역산하면 정규변동성 0.980%p, 블랙으로 역산하면 25.22% 다. 실무 보정은 이 방향을 거꾸로 간다. 시장의 캡 변동성 호가를 가격으로 바꾸고, 헐-화이트 가격이 그 가격들과 가장 가까워지는 a, σ 를 찾는다.</p>
+<!--card:summary-->
+
+<h2>블랙인가 바슐리에인가, 그리고 스마일</h2>
+<p>같은 가격도 블랙으로는 25.22%, 바슐리에로는 0.980%p 로 표현된다. 대략 σN ≈ σB × F 관계(0.2522 × 3.758% ≈ 0.95%p)로 서로 옮겨 갈 수 있지만 정확히 같지는 않다. 금리 수준이 낮을 때 블랙 변동성은 폭발적으로 커지고 금리가 0 근처면 정의조차 어려워서, 시장은 정규변동성이나 이동(shifted) 블랙으로 호가하는 경우가 많다.</p>
+<p>오늘은 모든 캡렛에 같은 변동성을 줬지만, 실제로는 만기와 행사금리마다 다르다(<a href="https://quantlib-diary.blogspot.com/2026/11/13.html">#13</a>의 변동성 스마일). 시장은 캡 전체의 변동성 하나(flat vol)를 호가하므로, 짧은 캡부터 차례로 캡렛 변동성을 벗겨 내는 <strong>캡렛 변동성 부트스트래핑</strong>이 필요하다. 수익률곡선 부트스트래핑과 같은 발상이다. 리스크 관리 관점에서는 캡의 민감도를 곡선 델타(DV01)와 만기별 베가로 나눠 본다.</p>
+
+<h2>자주 묻는 질문</h2>
+<h3>Q. 캡과 스왑션은 무엇이 다른가?</h3>
+<p>캡은 기간마다 따로 행사되는 옵션 묶음이고, 각 캡렛은 그 기간 금리 하나에만 의존한다. 스왑션은 스왑 전체를 한 번에 들어갈지 정하는 옵션 하나라 여러 금리의 평균(스왑금리)에 의존한다. 그래서 캡 가격은 금리 사이의 상관과 무관하지만 스왑션은 상관에 영향을 받는다.</p>
+<h3>Q. 캡 가격은 왜 bp 로 말하나?</h3>
+<p>명목금액에 비례하니 명목 대비 비율로 말하면 비교가 쉽다. 오늘 3년 캡 K=4.0% 는 73.9bp, 즉 명목 100억 원에 약 7,391만 원이다. 단순히 3년으로 나누면 연 약 25bp 수준의 보험료다.</p>
+<h3>Q. 평균 선도금리가 3.758% 인데 4.0% 캡이 왜 값이 있나?</h3>
+<p>옵션은 지금 내가 손해인지가 아니라 앞으로 금리가 4.0% 를 넘을 가능성에 값을 매긴다. 정규변동성 0.80%p 를 가정하면 2~3년 뒤 금리는 선도금리 근처에서 위아래로 1%p 넘게 흩어질 수 있다. 그 위쪽 꼬리가 캡 가격이다.</p>
+
+<h2>오늘의 한 줄</h2>
+<p><strong>캡과 플로어는 기간별 선도금리에 대한 콜·풋옵션의 묶음이고, 캡 − 플로어는 스왑이다. 12월 4일 CD 3.410%·국고채 곡선과 정규변동성 0.80%p(가정)로 CD91 3년 캡(K=4.0%, 명목 100억)은 0.7391억 원, 3.0~4.0% 칼라는 0.4520억 원이었고, 같은 캡을 헐-화이트(a=0.03, σ=1%)로 평가하면 0.9453억 원, 정규변동성 0.980%p 에 해당했다. 다음 일기 #17은 CVA, 거래상대방 신용위험.</strong></p>
+
+<h2>함께 보면 좋은 글</h2>
+<ul>
+<li><a href="https://quantlib-diary.blogspot.com/2026/10/0.html">퀀트 공부 일기 #0 - 파생상품 평가, 전체 그림부터</a></li>
+<li><a href="https://quantlib-diary.blogspot.com/2026/11/15.html">퀀트 공부 일기 #15 - 헐-화이트 금리 모형</a></li>
+<li><a href="https://quantlib-diary.blogspot.com/2026/11/12.html">퀀트 공부 일기 #12 - 이자율 스왑 평가</a></li>
+<li><a href="https://quantlib-diary.blogspot.com/2026/11/325-11.html">기준금리 연 3.25% 인상, 대출·예금 금리 영향 정리 (11월 기준)</a></li>
+</ul>
+
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://www.specialtimes.co.kr/news/articleView.html?idxno=494170">스페셜타임스 - 국고채 금리 일제히 하락…코스피 급락에 위험회피 확산 (2026.12.04, 12월 4일 마감 기준, CD 91일물 3.410%)</a></li>
+<li><a href="https://quantlib-diary.blogspot.com/2026/11/325-11.html">기준금리 연 3.25% 인상 정리 (한국은행 11월 26일 결정)</a></li>
+<li><a href="https://ecos.bok.or.kr/">한국은행 경제통계시스템(ECOS)</a></li>
+<li><a href="https://www.quantlib.org/">QuantLib 공식 사이트</a></li>
+</ul>
