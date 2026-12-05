@@ -2,9 +2,11 @@
 title: 퀀트 공부 일기 #16 - 금리 캡과 플로어
 labels: 퀀트 공부 일기, 금융공학, 금리 파생상품
 ---
+<span data-cards-built=""></span>
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-06-quant-diary-16-interest-rate-cap-floor/cover.png" alt="퀀트 공부 일기 #16 - 금리 캡과 플로어 - QUANT DIARY #16" style="width:100%;max-width:640px;border-radius:18px" /></div>
 <p><strong>2026년 12월 6일.</strong></p>
 <p><a href="https://quantlib-diary.blogspot.com/2026/11/15.html">#15</a>에서 헐-화이트 모형의 파라미터 a 와 σ 는 "스왑션이나 캡 가격에 맞춘다"고 적고 넘어갔다. 오늘은 그 캡이다. <strong>금리 캡(cap)</strong>은 변동금리가 행사금리를 넘는 만큼을 매 기간 돌려주는 옵션이고, <strong>플로어(floor)</strong>는 반대로 행사금리 아래로 내려간 만큼을 돌려준다. 둘 다 기간마다 하나씩 붙은 작은 옵션(캡렛, 플로어렛)의 묶음이라, 하나만 평가할 줄 알면 나머지는 더하기다. 전체 지도는 <a href="https://quantlib-diary.blogspot.com/2026/10/0.html">#0 프롤로그</a>에 있다.</p>
-<!--card:idea-->
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-06-quant-diary-16-interest-rate-cap-floor/idea.png" alt="퀀트 공부 일기 #16 - 금리 캡과 플로어 - KEY IDEA" style="width:100%;max-width:640px;border-radius:18px" /></div>
 
 <h2>직관: 변동금리에 천장과 바닥을 다는 보험</h2>
 <p>CD 91일물에 연동된 변동금리로 3년 동안 분기마다 이자를 낸다고 하자. 금리가 오르면 이자가 늘어난다. 캡을 사 두면 분기마다 CD 금리가 행사금리 K 를 넘을 때 (CD − K) × 기간 × 명목만큼 받으니, 실제 부담 금리가 K 에서 멈춘다. 천장이다. 반대로 변동금리 자산을 들고 있는 쪽은 금리가 떨어질까 걱정이니 플로어를 산다. 바닥이다.</p>
@@ -27,7 +29,7 @@ labels: 퀀트 공부 일기, 금융공학, 금리 파생상품
 캡렛 = N · τ · P(0,t_i) · [ (F − K)·Φ(d) + σN √T · φ(d) ]
 플로어렛 = N · τ · P(0,t_i) · [ (K − F)·Φ(−d) + σN √T · φ(d) ]</code></pre>
 <p>두 식을 빼면 σ 항이 사라지고 N τ P (F − K) 만 남는다. 즉 <strong>캡 − 플로어 = 고정금리 K 를 내고 변동금리를 받는 스왑</strong>이다. 모형과 상관없이 성립하는 무차익 관계라, 코드가 맞는지 확인하는 첫 검사로 쓴다(스왑 평가는 <a href="https://quantlib-diary.blogspot.com/2026/11/12.html">#12</a>).</p>
-<!--card:compare-->
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-06-quant-diary-16-interest-rate-cap-floor/compare.png" alt="퀀트 공부 일기 #16 - 금리 캡과 플로어 - MODEL COMPARISON" style="width:100%;max-width:640px;border-radius:18px" /></div>
 
 <h2>예시 숫자와 가정</h2>
 <ul>
@@ -133,7 +135,7 @@ print(f&quot;    블랙(로그정규) 변동성으로는: {lv*100:.2f}%&quot;)</
 [5] 헐-화이트(a=0.03, σ=1%) 3년 캡 K=4.0%: 0.9453억원
     이 가격을 맞추는 바슐리에 정규변동성: 0.980%p
     블랙(로그정규) 변동성으로는: 25.22%</code></pre>
-<!--card:bars-->
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-06-quant-diary-16-interest-rate-cap-floor/bars.png" alt="퀀트 공부 일기 #16 - 금리 캡과 플로어 - EXAMPLE" style="width:100%;max-width:640px;border-radius:18px" /></div>
 
 <h2>결과 읽기</h2>
 <p><strong>[0] 선도금리.</strong> 분기 CD 선도금리 12개의 평균은 3.758% 다. 그런데 모양이 이상하다. 3.424% 에서 2년 직전 4.139% 까지 오르다가 9번째 분기에 3.729% 로 뚝 떨어진다. 3개월 3.410% 와 2년 3.764% 사이를 제로금리로 선형 보간하면 그 사이 선도금리는 제로금리보다 가파르게 오르고, 2년 3.764% 에서 3년 3.741% 로 제로금리가 내려가는 구간에서는 선도금리가 확 낮아지기 때문이다. #15 에서 "보간 방법이 선도금리를 흔든다"고 쓴 게 여기서 눈으로 보인다.</p>
@@ -142,7 +144,7 @@ print(f&quot;    블랙(로그정규) 변동성으로는: {lv*100:.2f}%&quot;)</
 <p><strong>[3] 패리티.</strong> 행사금리를 3.75% 로 맞추면 캡 1.0259억 원 − 플로어 1.0087억 원 = 0.0172억 원이고, 고정 3.75% 를 내고 CD 를 받는 스왑의 가치도 0.0172억 원이다. 평균 선도금리 3.758% 가 3.75% 보다 살짝 높아서 스왑이 약간 플러스다. 패리티가 맞으니 할인과 선도금리 계산은 일관된다.</p>
 <p><strong>[4] 행사금리와 변동성.</strong> σN 0.80%p 에서 행사금리를 3.5% → 4.0% → 4.5% 로 올리면 가격은 1.3876 → 0.7391 → 0.3564억 원으로 떨어진다. 보험의 자기부담금을 높이는 셈이다. 변동성은 반대로 작용한다. K=4.0% 캡은 σN 0.4%p 에서 0.3032억 원, 1.2%p 에서 1.2001억 원으로 4배 가까이 된다. 외가격일수록 변동성에 대한 상대 민감도가 크다. 정규변동성이 1bp 오를 때 가격은 113.4만 원 오른다(베가). 그릭스는 <a href="https://quantlib-diary.blogspot.com/2026/10/6.html">#6</a>에서 정리했다.</p>
 <p><strong>[5] 헐-화이트와의 연결.</strong> #15 의 가정 그대로 a = 0.03, σ = 1% 인 헐-화이트로 같은 캡을 평가하면 0.9453억 원이다. 헐-화이트에서 캡렛은 할인채에 대한 풋옵션으로 바뀌어 해석해가 있다. 이 가격을 바슐리에로 역산하면 정규변동성 0.980%p, 블랙으로 역산하면 25.22% 다. 실무 보정은 이 방향을 거꾸로 간다. 시장의 캡 변동성 호가를 가격으로 바꾸고, 헐-화이트 가격이 그 가격들과 가장 가까워지는 a, σ 를 찾는다.</p>
-<!--card:summary-->
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-06-quant-diary-16-interest-rate-cap-floor/summary.png" alt="퀀트 공부 일기 #16 - 금리 캡과 플로어 - SUMMARY" style="width:100%;max-width:640px;border-radius:18px" /></div>
 
 <h2>블랙인가 바슐리에인가, 그리고 스마일</h2>
 <p>같은 가격도 블랙으로는 25.22%, 바슐리에로는 0.980%p 로 표현된다. 대략 σN ≈ σB × F 관계(0.2522 × 3.758% ≈ 0.95%p)로 서로 옮겨 갈 수 있지만 정확히 같지는 않다. 금리 수준이 낮을 때 블랙 변동성은 폭발적으로 커지고 금리가 0 근처면 정의조차 어려워서, 시장은 정규변동성이나 이동(shifted) 블랙으로 호가하는 경우가 많다.</p>
