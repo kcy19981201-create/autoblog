@@ -1,0 +1,31 @@
+{
+ "style": "pro",
+ "theme": "navy",
+ "cards": [
+  {"name": "cover", "type": "cover", "tag": "QUANT DIARY #17", "title": "CVA\n**거래상대방 신용위험의 가격**", "subtitle": "익스포저 시뮬레이션과 부도 확률을 곱해 스왑의 신용 비용을 구한다", "chips": ["CVA", "Exposure", "Hull-White"]},
+  {"name": "idea", "type": "points", "tag": "KEY IDEA", "title": "CVA는 세 가지의 곱", "points": [
+   {"t": "익스포저", "d": "미래 스왑 가치의 양(+) 부분"},
+   {"t": "부도 확률", "d": "스프레드에서 hazard rate 역산"},
+   {"t": "손실률", "d": "1 − 회수율"},
+   {"t": "옵션 구조", "d": "max(V, 0) 이라 변동성에 민감"}
+  ]},
+  {"name": "compare", "type": "compare", "tag": "EXPOSURE PROFILE", "title": "채권 vs 금리스왑 익스포저", "headers": ["항목", "채권", "금리스왑"], "rows": [
+   ["시작 시점", "액면 전체", "0"],
+   ["시간에 따라", "거의 일정", "혹 모양"],
+   ["결정 요인", "원금·이자", "금리 변동"],
+   ["계산 방법", "확정 금액", "시뮬레이션"]
+  ], "tip": "예시 EPE 최대: 1.5년 시점 1.43억원 (명목 100억)"},
+  {"name": "bars", "type": "bars", "tag": "EXAMPLE", "title": "5년 CD 스왑 CVA (명목 100억, 고정 지급)", "items": [
+   {"label": "스프레드 65.5bp", "value": 316, "display": "316만원"},
+   {"label": "스프레드 131bp (가정)", "value": 619, "display": "619만원"},
+   {"label": "스프레드 200bp (가정)", "value": 923, "display": "923만원"}
+  ], "takeaway": "CVA는 신용스프레드에 거의 비례한다", "note": "* 12/11 국고채 곡선, 12/4 AA- 3년 스프레드, 헐-화이트 a=0.03·σ=1%, 회수율 40% 가정"},
+  {"name": "summary", "type": "check", "tag": "SUMMARY", "title": "오늘 정리", "items": [
+   "CVA = (1−R) × Σ EPE × 구간 PD",
+   "공정 스왑금리 3.6127%",
+   "hazard rate 1.0917%, 5년 PD 5.312%",
+   "CVA 316만원 = 연 0.69bp",
+   "회수율 20~60%: 313~318만원"
+  ], "tip": "다음 일기: 헤스턴 확률변동성 모형"}
+ ]
+}

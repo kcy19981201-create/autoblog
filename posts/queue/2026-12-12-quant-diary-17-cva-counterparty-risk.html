@@ -1,0 +1,205 @@
+---
+title: 퀀트 공부 일기 #17 - CVA, 거래상대방 신용위험
+labels: 퀀트 공부 일기, 금융공학, 신용위험
+---
+<p><strong>2026년 12월 12일.</strong></p>
+<p>#16까지 스왑이나 캡의 가격을 낼 때는 상대방이 끝까지 돈을 낸다고 가정했다. 실제 장외파생상품은 상대방이 중간에 부도 날 수 있고, 그때 내 쪽에 평가이익이 쌓여 있으면 그 이익을 다 못 받는다. 이 손실 가능성의 가격이 <strong>CVA(Credit Valuation Adjustment, 신용가치조정)</strong>다. 오늘은 <a href="https://quantlib-diary.blogspot.com/2026/10/10_0124481405.html">#10</a>의 부도 확률과 <a href="https://quantlib-diary.blogspot.com/2026/11/15.html">#15</a>의 헐-화이트 시뮬레이션을 한데 묶어서 5년 금리스왑의 CVA를 직접 계산한다. 전체 지도는 <a href="https://quantlib-diary.blogspot.com/2026/10/0.html">#0 프롤로그</a>에 있다.</p>
+<!--card:idea-->
+
+<h2>직관: 채권과 다르게 익스포저가 움직인다</h2>
+<p>회사채를 사면 상대방 부도 시 잃을 수 있는 돈은 대략 액면과 이자다. 금액이 처음부터 정해져 있다. 스왑은 다르다. 고정금리를 내고 CD 금리를 받는 스왑을 오늘 공정금리로 맺으면 가치는 0 이다. 그런데 금리가 오르면 내가 받는 변동금리가 늘어나 스왑 가치가 플러스가 되고, 그 상태에서 상대방이 부도 나면 그 플러스를 잃는다. 금리가 내려 스왑이 마이너스면 어차피 내가 줄 돈이니 상대방 부도로 잃을 것이 없다(청산 시 내가 갚아야 할 금액은 그대로 남는다).</p>
+<p>그래서 거래상대방 위험은 두 가지가 곱해진 구조다.</p>
+<ul>
+<li><strong>언제 얼마를 잃을 수 있나</strong>: 미래 시점의 양(+)의 스왑 가치. 이것을 <strong>익스포저(exposure)</strong>라 한다. 미래 금리에 따라 달라지는 확률변수다.</li>
+<li><strong>그때 상대방이 부도 날 확률</strong>: #10의 hazard rate 로 구한 기간별 부도 확률.</li>
+<li><strong>부도 시 잃는 비율</strong>: 1 − 회수율(R).</li>
+</ul>
+<p>오늘 숫자는 <strong>2026년 12월 11일(금) 장 마감</strong> 기준이다. 서울 채권시장에서 국고채 3년은 연 3.555%(전일 대비 −7.3bp), 5년 3.598%(−8.4bp), 10년 3.642%(−8.8bp), 2년 3.658%(−5.9bp)로 마감했다. AI 투자 자금조달 불안에 주식이 급락하면서 채권으로 돈이 몰린 날이었다. CD 91일물은 같은 날 수치를 찾지 못해 확인한 가장 최근 값인 12월 8일 3.410% 를 쓴다. 신용 쪽은 iM증권 주간 크레딧 보고서에서 <strong>12월 4일 기준 회사채 AA- 3년 신용스프레드 65.5bp</strong> 를 가져왔다.</p>
+
+<h2>수식: CVA = (1 − R) × Σ 할인 익스포저 × 기간별 부도 확률</h2>
+<p>상대방 부도 시점을 τ_D, 그 시점 스왑 가치를 V(τ_D), 은행계좌 할인인자를 D(t) = exp(−∫₀ᵗ r(s) ds) 라 하자. 부도 시 잃는 금액은 (1 − R)·max(V(τ_D), 0) 이고, 이것의 위험중립 기댓값이 CVA 다.</p>
+<pre><code>CVA = (1 − R) · E[ D(τ_D) · max(V(τ_D), 0) · 1{τ_D ≤ T} ]</code></pre>
+<p>부도 시점과 금리가 서로 독립이라고 가정하면 기댓값이 둘로 쪼개진다. 시간을 구간 [t_(k−1), t_k] 로 나누면</p>
+<pre><code>CVA ≈ (1 − R) · Σ_k  EPE(t_k) · [ Q(t_(k−1)) − Q(t_k) ]
+EPE(t) = E[ D(t) · max(V(t), 0) ]      할인 기대 양(+)익스포저
+Q(t)  = exp(−λ t),  λ ≈ s / (1 − R)     생존확률 (#10의 신용 삼각형)</code></pre>
+<p>Q(t_(k−1)) − Q(t_k) 는 "그 구간 안에 부도 날 확률"이다. 남은 어려운 부분은 EPE 다. V(t) 자체의 기댓값은 오늘 곡선만으로 구할 수 있지만, max(V, 0) 은 비선형이라 분포 전체가 필요하다. 옵션 가격과 같은 구조다. 실제로 CVA 는 "상대방이 부도 나는 순간 행사되는 스왑 위의 옵션"으로 볼 수 있고, 그래서 금리 변동성이 커질수록 커진다.</p>
+<p>EPE 를 얻는 표준 방법은 몬테카를로(<a href="https://quantlib-diary.blogspot.com/2026/10/7.html">#7</a>)다. 금리 경로를 수만 개 만들고, 각 경로의 미래 시점마다 스왑을 다시 평가해서 양수 부분만 평균한다. 미래 시점의 재평가가 빨라야 하는데, 헐-화이트는 할인채 가격이 단기금리 r 의 지수함수로 닫힌 해가 있어서 이 작업에 잘 맞는다.</p>
+<pre><code>P(t, T | r) = A(t, T) · exp(−B(t, T) · r)
+B(t, T) = (1 − e^(−a(T−t))) / a
+ln A(t, T) = ln[P(0,T)/P(0,t)] + B(t,T)·f(0,t) − σ²/(4a)·(1 − e^(−2at))·B(t,T)²</code></pre>
+<p>f(0, t) 는 오늘 곡선의 순간 선도금리다. 이 식이 오늘 곡선을 정확히 재현하도록 짜여 있다는 게 #15에서 본 헐-화이트의 장점이다.</p>
+
+<h2>예시 숫자와 가정</h2>
+<ul>
+<li>곡선: 12월 11일 국고채 2·3·5·10년과 12월 8일 CD 91일물을 <strong>연속복리 제로금리로 그대로 쓴다고 가정</strong>하고 선형 보간했다. 실제로는 CD 연동 IRS 곡선을 부트스트래핑해서 쓴다(<a href="https://quantlib-diary.blogspot.com/2026/11/11_0480610742.html">#11</a>).</li>
+<li>상품: 5년 CD 연동 금리스왑, 분기 지급, 명목 100억 원. 우리는 고정금리 지급·CD 수취(payer). 고정금리는 오늘 가치가 0 이 되는 공정금리.</li>
+<li>금리 모형: 헐-화이트 a = 0.03, σ = 1%(#15와 같은 <strong>가정값</strong>). 경로 2만 개, 분기당 12스텝.</li>
+<li>상대방: AA- 등급 회사라고 보고 신용스프레드 65.5bp, <strong>회수율 40% 가정</strong>. 회사채 스프레드에는 유동성 프리미엄도 섞여 있어 실무에서는 CDS 스프레드나 그 대용치를 쓴다. 담보·네팅 없음.</li>
+</ul>
+<!--card:compare-->
+
+<h2>파이썬과 QuantLib으로 확인</h2>
+<pre><code>import numpy as np
+import QuantLib as ql
+
+# [0] 곡선: 12/11 국고채 2/3/5/10년 + 12/8 CD91 3.410%를 연속복리 제로금리로 근사 (가정)
+today = ql.Date(12, 12, 2026); ql.Settings.instance().evaluationDate = today
+dc = ql.Actual365Fixed(); cal = ql.NullCalendar()
+tenors = [ql.Period(3, ql.Months), ql.Period(2, ql.Years), ql.Period(3, ql.Years),
+          ql.Period(5, ql.Years), ql.Period(10, ql.Years)]
+ylds = [3.410, 3.658, 3.555, 3.598, 3.642]
+dates = [today] + [today + p for p in tenors]
+zr = [ylds[0]/100] + [y/100 for y in ylds]
+curve = ql.ZeroCurve(dates, zr, dc, cal, ql.Linear(), ql.Continuous)
+curve.enableExtrapolation()
+P0 = lambda t: curve.discount(t)
+f0 = lambda t: curve.forwardRate(t, t, ql.Continuous, ql.NoFrequency, True).rate()
+
+# 5년 IRS, 분기 지급, 명목 100억. 우리는 고정 지급·CD 수취(payer)
+N = 10_000_000_000; tau = 0.25; n = 20
+pay_t = tau*np.arange(1, n+1)
+annuity0 = sum(tau*P0(t) for t in pay_t)
+K = (1 - P0(pay_t[-1]))/annuity0
+print(f"[0] 5년 분기 스왑 공정금리 K = {K*100:.4f}%  (연금계수 {annuity0:.4f})")
+
+# [1] 헐-화이트 a=0.03, sigma=1% (가정, #15와 동일)
+a, sig = 0.03, 0.01
+B = lambda t, T: (1-np.exp(-a*(T-t)))/a
+def P_hw(t, T, r):
+    lnA = np.log(P0(T)/P0(t)) + B(t, T)*f0(t) - sig**2/(4*a)*(1-np.exp(-2*a*t))*B(t, T)**2
+    return np.exp(lnA - B(t, T)*r)
+hw = ql.HullWhite(ql.YieldTermStructureHandle(curve), a, sig)
+print(f"[1] 검증: P(2,5 | r=4%) 직접식 {P_hw(2.0, 5.0, 0.04):.6f} vs QuantLib {hw.discountBond(2.0, 5.0, 0.04):.6f}")
+
+# 단기금리 시뮬레이션 r = x + alpha, x 는 OU 과정 (정확한 이산화)
+rng = np.random.default_rng(2026)
+M = 20000; steps_per_q = 12; dt = tau/steps_per_q; S = n*steps_per_q
+alpha = lambda t: f0(t) + sig**2/(2*a**2)*(1-np.exp(-a*t))**2
+x = np.zeros(M); r_prev = np.full(M, alpha(0.0)); integ = np.zeros(M)
+sd = sig*np.sqrt((1-np.exp(-2*a*dt))/(2*a))
+EE, EPE_disc, ENE_disc, mean_disc_V = [], [], [], []
+for s in range(1, S+1):
+    t = s*dt
+    x = x*np.exp(-a*dt) + sd*rng.standard_normal(M)
+    r = x + alpha(t)
+    integ += 0.5*(r_prev + r)*dt; r_prev = r
+    if s % steps_per_q == 0 and s &lt; S:
+        k = s//steps_per_q                     # k번째 지급 직후
+        rem = pay_t[k:]
+        Pn = P_hw(t, rem[-1], r)
+        ann = sum(tau*P_hw(t, T, r) for T in rem)
+        V = N*(1 - Pn - K*ann)                  # payer 스왑 가치
+        D = np.exp(-integ)
+        EE.append(np.mean(np.maximum(V, 0)))
+        EPE_disc.append(np.mean(D*np.maximum(V, 0)))
+        ENE_disc.append(np.mean(D*np.maximum(-V, 0)))
+        mean_disc_V.append(np.mean(D*V))
+EE = np.array(EE); EPE_disc = np.array(EPE_disc); ENE_disc = np.array(ENE_disc)
+grid = pay_t[:-1]
+
+# 마팅게일 검사: E[D V(t)] 는 오늘 본 선도 가치와 같아야 함
+k = 7; t = grid[k]
+fwd_val = N*(P0(t) - P0(pay_t[-1]) - K*sum(tau*P0(T) for T in pay_t[k+1:]))
+print(f"    마팅게일 검사 t={t:.2f}년: MC E[D·V] {mean_disc_V[k]/1e4:,.0f}만원 vs 곡선 {fwd_val/1e4:,.0f}만원")
+
+print("\n[2] 할인 기대 양(+)익스포저 EPE (억원)")
+for i in [0, 3, 7, 11, 15, 18]:
+    print(f"    {grid[i]:.2f}년: {EPE_disc[i]/1e8:.4f}")
+imax = int(np.argmax(EPE_disc))
+print(f"    최대 {grid[imax]:.2f}년 {EPE_disc[imax]/1e8:.4f}억원 (명목의 {EPE_disc[imax]/N*100:.2f}%)")
+
+# [3] CVA: AA- 3년 신용스프레드 65.5bp(12/4), 회수율 40% 가정
+s_cr = 0.00655; R = 0.40; lam = s_cr/(1-R)
+Q = lambda t: np.exp(-lam*t)
+t_prev = np.concatenate([[0.0], grid[:-1]])
+dPD = Q(t_prev) - Q(grid)
+cva = (1-R)*np.sum(EPE_disc*dPD)
+print(f"\n[3] hazard rate = {lam*100:.4f}%, 5년 누적 부도확률 {(1-Q(5.0))*100:.3f}%")
+print(f"    CVA(payer, 일방향) = {cva:,.0f}원 = {cva/1e4:,.0f}만원 ({cva/N*1e4:.2f}bp of 명목)")
+print(f"    스왑금리에 얹으면 연 {cva/(N*annuity0)*1e4:.2f}bp")
+approx = s_cr*np.sum(EPE_disc*tau)
+print(f"    근사식 s x Σ EPE x dt = {approx/1e4:,.0f}만원")
+
+# [4] 반대 포지션(receiver)은 ENE 가 익스포저
+cva_rec = (1-R)*np.sum(ENE_disc*dPD)
+print(f"\n[4] receiver(고정 수취) CVA = {cva_rec/1e4:,.0f}만원")
+
+# [5] 민감도
+print("\n[5] 민감도 (payer CVA, 만원)")
+for sc in [0.00655, 0.0131, 0.0200]:
+    l = sc/(1-R); dp = np.exp(-l*t_prev) - np.exp(-l*grid)
+    print(f"    스프레드 {sc*1e4:.1f}bp: {(1-R)*np.sum(EPE_disc*dp)/1e4:,.0f}")
+for RR in [0.2, 0.6]:
+    l = s_cr/(1-RR); dp = np.exp(-l*t_prev) - np.exp(-l*grid)
+    print(f"    회수율 {RR:.0%} (스프레드 고정): {(1-RR)*np.sum(EPE_disc*dp)/1e4:,.0f}")</code></pre>
+<p>출력(QuantLib 1.44):</p>
+<pre><code>[0] 5년 분기 스왑 공정금리 K = 3.6127%  (연금계수 4.5574)
+[1] 검증: P(2,5 | r=4%) 직접식 0.896515 vs QuantLib 0.896515
+    마팅게일 검사 t=2.00년: MC E[D·V] -1,113만원 vs 곡선 -1,120만원
+
+[2] 할인 기대 양(+)익스포저 EPE (억원)
+    0.25년: 0.8265
+    1.00년: 1.3820
+    2.00년: 1.3355
+    3.00년: 1.1775
+    4.00년: 0.6700
+    4.75년: 0.1811
+    최대 1.50년 1.4328억원 (명목의 1.43%)
+
+[3] hazard rate = 1.0917%, 5년 누적 부도확률 5.312%
+    CVA(payer, 일방향) = 3,161,808원 = 316만원 (3.16bp of 명목)
+    스왑금리에 얹으면 연 0.69bp
+    근사식 s x Σ EPE x dt = 323만원
+
+[4] receiver(고정 수취) CVA = 304만원
+
+[5] 민감도 (payer CVA, 만원)
+    스프레드 65.5bp: 316
+    스프레드 131.0bp: 619
+    스프레드 200.0bp: 923
+    회수율 20% (스프레드 고정): 318
+    회수율 60% (스프레드 고정): 313</code></pre>
+<!--card:bars-->
+
+<h2>결과 읽기</h2>
+<p><strong>[0]~[1] 준비와 검증.</strong> 5년 분기 스왑의 공정금리는 3.6127% 다. 직접 짠 헐-화이트 할인채 식은 r = 4% 에서 P(2, 5) = 0.896515 로 QuantLib 의 <code>HullWhite.discountBond</code> 값과 소수 여섯째 자리까지 같다. 시뮬레이션 쪽은 마팅게일 검사를 했다. 2년 시점 스왑 가치를 할인해서 평균하면 −1,113만 원이고, 오늘 곡선으로 계산한 선도 가치는 −1,120만 원이다. 몬테카를로 오차 범위 안에서 맞으니 경로와 재평가가 일관된다. 2년 시점 가치가 마이너스인 건 2년 3.658% 와 3년 3.555% 사이에서 곡선이 꺾여 2~3년 구간 선도금리가 낮게 잡혔기 때문이다.</p>
+<p><strong>[2] 익스포저 곡선.</strong> 할인 EPE 는 3개월 0.8265억 원에서 1.5년에 최대 1.4328억 원(명목의 1.43%)까지 오르고, 3년 1.1775억, 4.75년 0.1811억 원으로 줄어든다. 스왑 익스포저의 전형적인 <strong>혹(hump) 모양</strong>이다. 시간이 지날수록 금리가 멀리 흩어질 수 있어 익스포저가 커지는 효과(√t 처럼 증가)와, 남은 지급 횟수가 줄어 스왑의 금리 민감도(듀레이션)가 작아지는 효과가 겹친다. 앞쪽 효과가 이기다가 중간부터 뒤쪽 효과가 이긴다. 채권 익스포저가 만기까지 거의 평평한 것과 대비된다.</p>
+<p><strong>[3] CVA.</strong> 스프레드 65.5bp, 회수율 40% 면 hazard rate 는 0.655% / 0.6 = 1.0917%, 5년 누적 부도 확률은 5.312% 다. 여기에 EPE 를 곱해 더한 CVA 는 316만 원, 명목 대비 3.16bp 다. 이것을 연금계수 4.5574 로 나누면 연 0.69bp. 즉 이 상대방과 무담보로 거래한다면 공정금리 3.6127% 에 약 0.7bp 를 얹어야 신용위험 비용을 받는 셈이다. 생존확률 곱셈을 생략한 근사식 s × Σ EPE × Δt 는 323만 원으로 거의 같다. 회수율이 식에서 빠지는 이유다.</p>
+<p><strong>[4] 반대 포지션.</strong> 고정금리를 받는 receiver 쪽 CVA 는 304만 원이다. 같은 스왑이라도 금리가 내려야 이익이 나는 쪽이라 익스포저는 할인 기대 음(−)익스포저 ENE 를 쓴다. 곡선이 거의 평평해서 양쪽 크기가 비슷하게 나왔다. 상대방 입장에서 나를 볼 때의 CVA, 즉 내 부도 가능성이 내 부채 가치를 깎는 효과를 <strong>DVA</strong>라 한다. 양쪽을 다 넣으면 양방향(bilateral) CVA 다.</p>
+<p><strong>[5] 민감도.</strong> 스프레드를 65.5bp → 131bp → 200bp 로 올리면 CVA 는 316 → 619 → 923만 원으로 거의 비례해서 커진다. 반면 스프레드를 고정한 채 회수율만 20%, 60% 로 바꾸면 318, 313만 원으로 거의 그대로다. 스프레드에서 λ 를 역산하면 (1 − R) 이 분자·분모에서 상쇄되기 때문이다. #10에서 "회수율 가정이 부도 확률을 바꾼다"고 했는데, CVA 처럼 다시 스프레드 단위로 돌아오는 계산에서는 영향이 작다. 오히려 신용스프레드와 금리 변동성 σ 가 CVA 를 움직이는 주된 변수다.</p>
+<!--card:summary-->
+
+<h2>실무에서 더 붙는 것들</h2>
+<p><strong>네팅과 담보.</strong> 같은 상대방과 여러 거래가 있으면 ISDA 같은 기본계약 아래 부도 시 서로 상계(netting)한다. 익스포저는 개별 거래 max 의 합이 아니라 합계의 max 가 되어 줄어든다. 담보(CSA)가 있으면 익스포저는 "마지막 담보 정산 이후 상대방 부도가 확정되기까지 기간(MPoR)" 동안의 가치 변동 정도로 작아진다.</p>
+<p><strong>잘못된 방향 위험(wrong-way risk).</strong> 오늘은 금리와 부도를 독립으로 놓았다. 그런데 금리가 오를수록 차입이 많은 상대방의 부도 확률이 커진다면, 내 익스포저가 클 때 부도도 잘 나는 최악의 조합이 된다. 독립 가정의 CVA 는 이 경우 과소평가된다. 반대 경우는 right-way risk 다.</p>
+<p><strong>규제 자본.</strong> CVA 는 회계상 공정가치 조정이기도 하고, 신용스프레드 변동에 따른 CVA 손익 변동은 별도 자본(CVA 리스크 자본)을 요구받는다. 그래서 CVA 의 신용스프레드 민감도와 금리 민감도를 따로 산출해서 관리한다. 오늘 [5]의 숫자가 그 신용스프레드 민감도의 거친 버전이다.</p>
+
+<h2>자주 묻는 질문</h2>
+<h3>Q. 익스포저는 왜 양수 부분만 보나?</h3>
+<p>스왑 가치가 마이너스면 내가 상대방에게 줄 돈이 있는 상태다. 상대방이 부도 나도 그 채무는 청산 절차에서 그대로 정산하므로 내 손실이 생기지 않는다. 손실은 상대방이 나에게 줄 돈이 있을 때만 생긴다. 그래서 max(V, 0) 이고, 이 비대칭 때문에 CVA 는 옵션처럼 변동성에 비례해서 커진다.</p>
+<h3>Q. 오늘 스왑 가치가 0 인데 왜 CVA 가 있나?</h3>
+<p>지금 가치가 0 이어도 앞으로 금리가 움직이면 어느 쪽으로든 가치가 생긴다. 그 미래의 양(+) 가치 분포가 EPE 이고, 오늘 예시에서 1.5년 시점 할인 EPE 는 1.43억 원이었다. CVA 는 현재 손익이 아니라 미래 손실 가능성의 가격이다.</p>
+<h3>Q. 몬테카를로 말고 더 빠른 방법은 없나?</h3>
+<p>스왑 하나라면 각 시점의 익스포저를 스왑션 가격으로 바꿔 해석적으로 계산하는 방법이 있다. t 시점의 max(V(t), 0) 은 t 에 행사하는 스왑션과 같은 구조이기 때문이다. 하지만 네팅 집합에 상품이 섞이면 이 방법을 쓸 수 없어서 결국 시뮬레이션으로 간다.</p>
+
+<h2>오늘의 한 줄</h2>
+<p><strong>CVA 는 (1 − 회수율) × 할인 기대 양(+)익스포저 × 기간별 부도 확률의 합이다. 12월 11일 국고채 곡선과 헐-화이트(a=0.03, σ=1%, 가정)로 5년 CD 스왑(명목 100억, 고정 지급)의 익스포저를 시뮬레이션하고, AA- 3년 신용스프레드 65.5bp(12/4)·회수율 40%(가정)를 넣으니 CVA 는 316만 원, 스왑금리로 연 0.69bp 였다. 다음 일기 #18은 헤스턴 확률변동성 모형.</strong></p>
+
+<h2>함께 보면 좋은 글</h2>
+<ul>
+<li><a href="https://quantlib-diary.blogspot.com/2026/10/0.html">퀀트 공부 일기 #0 - 파생상품 평가, 전체 그림부터</a></li>
+<li><a href="https://quantlib-diary.blogspot.com/2026/10/10_0124481405.html">퀀트 공부 일기 #10 - 신용위험과 부도 확률</a></li>
+<li><a href="https://quantlib-diary.blogspot.com/2026/11/15.html">퀀트 공부 일기 #15 - 헐-화이트 금리 모형</a></li>
+<li><a href="https://quantlib-diary.blogspot.com/2026/11/12.html">퀀트 공부 일기 #12 - 이자율 스왑 평가</a></li>
+</ul>
+
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://www.sankyungtoday.com/news/articleView.html?idxno=64749">산경투데이 - AI 자금조달 불안에 국고채 금리 일제히 하락…장기채 강세 (2026.12.11, 12월 11일 마감 기준 국고채 2·3·5·10년)</a></li>
+<li><a href="https://supple.kr/news/cmxip4egp5mo0vrxh1lo1exll">SBS Biz(서플) - 투자 불안 속 국고채 금리도 줄하락…10년물 3.642% (2026.12.11)</a></li>
+<li><a href="https://www.specialtimes.co.kr/news/articleView.html?idxno=495686">스페셜타임스 - 국고채 금리 일제히 하락…외국인 순매수·발행 비중 대기 (2026.12.08, CD 91일물 3.410%)</a></li>
+<li><a href="https://file.alphasquare.co.kr/media/pdfs/market-report/%ED%9A%8C%EC%82%AC%EC%B1%8420261207iM%EC%A6%9D%EA%B6%8C.pdf">iM증권 Credit Brief - 회사채 발행 온기, 벌써 퍼지나 (2026.12.07, 12월 4일 기준 회사채 AA- 3년 신용스프레드 65.5bp)</a></li>
+<li><a href="https://ecos.bok.or.kr/">한국은행 경제통계시스템(ECOS)</a></li>
+<li><a href="https://www.quantlib.org/">QuantLib 공식 사이트</a></li>
+</ul>
