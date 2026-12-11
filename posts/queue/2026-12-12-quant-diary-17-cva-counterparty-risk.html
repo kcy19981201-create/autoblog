@@ -2,9 +2,11 @@
 title: 퀀트 공부 일기 #17 - CVA, 거래상대방 신용위험
 labels: 퀀트 공부 일기, 금융공학, 신용위험
 ---
+<span data-cards-built=""></span>
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-12-quant-diary-17-cva-counterparty-risk/cover.png" alt="퀀트 공부 일기 #17 - CVA, 거래상대방 신용위험 - QUANT DIARY #17" style="width:100%;max-width:640px;border-radius:18px" /></div>
 <p><strong>2026년 12월 12일.</strong></p>
 <p>#16까지 스왑이나 캡의 가격을 낼 때는 상대방이 끝까지 돈을 낸다고 가정했다. 실제 장외파생상품은 상대방이 중간에 부도 날 수 있고, 그때 내 쪽에 평가이익이 쌓여 있으면 그 이익을 다 못 받는다. 이 손실 가능성의 가격이 <strong>CVA(Credit Valuation Adjustment, 신용가치조정)</strong>다. 오늘은 <a href="https://quantlib-diary.blogspot.com/2026/10/10_0124481405.html">#10</a>의 부도 확률과 <a href="https://quantlib-diary.blogspot.com/2026/11/15.html">#15</a>의 헐-화이트 시뮬레이션을 한데 묶어서 5년 금리스왑의 CVA를 직접 계산한다. 전체 지도는 <a href="https://quantlib-diary.blogspot.com/2026/10/0.html">#0 프롤로그</a>에 있다.</p>
-<!--card:idea-->
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-12-quant-diary-17-cva-counterparty-risk/idea.png" alt="퀀트 공부 일기 #17 - CVA, 거래상대방 신용위험 - KEY IDEA" style="width:100%;max-width:640px;border-radius:18px" /></div>
 
 <h2>직관: 채권과 다르게 익스포저가 움직인다</h2>
 <p>회사채를 사면 상대방 부도 시 잃을 수 있는 돈은 대략 액면과 이자다. 금액이 처음부터 정해져 있다. 스왑은 다르다. 고정금리를 내고 CD 금리를 받는 스왑을 오늘 공정금리로 맺으면 가치는 0 이다. 그런데 금리가 오르면 내가 받는 변동금리가 늘어나 스왑 가치가 플러스가 되고, 그 상태에서 상대방이 부도 나면 그 플러스를 잃는다. 금리가 내려 스왑이 마이너스면 어차피 내가 줄 돈이니 상대방 부도로 잃을 것이 없다(청산 시 내가 갚아야 할 금액은 그대로 남는다).</p>
@@ -37,7 +39,7 @@ ln A(t, T) = ln[P(0,T)/P(0,t)] + B(t,T)·f(0,t) − σ²/(4a)·(1 − e^(−2at)
 <li>금리 모형: 헐-화이트 a = 0.03, σ = 1%(#15와 같은 <strong>가정값</strong>). 경로 2만 개, 분기당 12스텝.</li>
 <li>상대방: AA- 등급 회사라고 보고 신용스프레드 65.5bp, <strong>회수율 40% 가정</strong>. 회사채 스프레드에는 유동성 프리미엄도 섞여 있어 실무에서는 CDS 스프레드나 그 대용치를 쓴다. 담보·네팅 없음.</li>
 </ul>
-<!--card:compare-->
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-12-quant-diary-17-cva-counterparty-risk/compare.png" alt="퀀트 공부 일기 #17 - CVA, 거래상대방 신용위험 - EXPOSURE PROFILE" style="width:100%;max-width:640px;border-radius:18px" /></div>
 
 <h2>파이썬과 QuantLib으로 확인</h2>
 <pre><code>import numpy as np
@@ -160,7 +162,7 @@ for RR in [0.2, 0.6]:
     스프레드 200.0bp: 923
     회수율 20% (스프레드 고정): 318
     회수율 60% (스프레드 고정): 313</code></pre>
-<!--card:bars-->
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-12-quant-diary-17-cva-counterparty-risk/bars.png" alt="퀀트 공부 일기 #17 - CVA, 거래상대방 신용위험 - EXAMPLE" style="width:100%;max-width:640px;border-radius:18px" /></div>
 
 <h2>결과 읽기</h2>
 <p><strong>[0]~[1] 준비와 검증.</strong> 5년 분기 스왑의 공정금리는 3.6127% 다. 직접 짠 헐-화이트 할인채 식은 r = 4% 에서 P(2, 5) = 0.896515 로 QuantLib 의 <code>HullWhite.discountBond</code> 값과 소수 여섯째 자리까지 같다. 시뮬레이션 쪽은 마팅게일 검사를 했다. 2년 시점 스왑 가치를 할인해서 평균하면 −1,113만 원이고, 오늘 곡선으로 계산한 선도 가치는 −1,120만 원이다. 몬테카를로 오차 범위 안에서 맞으니 경로와 재평가가 일관된다. 2년 시점 가치가 마이너스인 건 2년 3.658% 와 3년 3.555% 사이에서 곡선이 꺾여 2~3년 구간 선도금리가 낮게 잡혔기 때문이다.</p>
@@ -168,7 +170,7 @@ for RR in [0.2, 0.6]:
 <p><strong>[3] CVA.</strong> 스프레드 65.5bp, 회수율 40% 면 hazard rate 는 0.655% / 0.6 = 1.0917%, 5년 누적 부도 확률은 5.312% 다. 여기에 EPE 를 곱해 더한 CVA 는 316만 원, 명목 대비 3.16bp 다. 이것을 연금계수 4.5574 로 나누면 연 0.69bp. 즉 이 상대방과 무담보로 거래한다면 공정금리 3.6127% 에 약 0.7bp 를 얹어야 신용위험 비용을 받는 셈이다. 생존확률 곱셈을 생략한 근사식 s × Σ EPE × Δt 는 323만 원으로 거의 같다. 회수율이 식에서 빠지는 이유다.</p>
 <p><strong>[4] 반대 포지션.</strong> 고정금리를 받는 receiver 쪽 CVA 는 304만 원이다. 같은 스왑이라도 금리가 내려야 이익이 나는 쪽이라 익스포저는 할인 기대 음(−)익스포저 ENE 를 쓴다. 곡선이 거의 평평해서 양쪽 크기가 비슷하게 나왔다. 상대방 입장에서 나를 볼 때의 CVA, 즉 내 부도 가능성이 내 부채 가치를 깎는 효과를 <strong>DVA</strong>라 한다. 양쪽을 다 넣으면 양방향(bilateral) CVA 다.</p>
 <p><strong>[5] 민감도.</strong> 스프레드를 65.5bp → 131bp → 200bp 로 올리면 CVA 는 316 → 619 → 923만 원으로 거의 비례해서 커진다. 반면 스프레드를 고정한 채 회수율만 20%, 60% 로 바꾸면 318, 313만 원으로 거의 그대로다. 스프레드에서 λ 를 역산하면 (1 − R) 이 분자·분모에서 상쇄되기 때문이다. #10에서 "회수율 가정이 부도 확률을 바꾼다"고 했는데, CVA 처럼 다시 스프레드 단위로 돌아오는 계산에서는 영향이 작다. 오히려 신용스프레드와 금리 변동성 σ 가 CVA 를 움직이는 주된 변수다.</p>
-<!--card:summary-->
+<div style="text-align:center;margin:28px 0"><img src="https://raw.githubusercontent.com/kcy19981201-create/autoblog/main/images/2026-12-12-quant-diary-17-cva-counterparty-risk/summary.png" alt="퀀트 공부 일기 #17 - CVA, 거래상대방 신용위험 - SUMMARY" style="width:100%;max-width:640px;border-radius:18px" /></div>
 
 <h2>실무에서 더 붙는 것들</h2>
 <p><strong>네팅과 담보.</strong> 같은 상대방과 여러 거래가 있으면 ISDA 같은 기본계약 아래 부도 시 서로 상계(netting)한다. 익스포저는 개별 거래 max 의 합이 아니라 합계의 max 가 되어 줄어든다. 담보(CSA)가 있으면 익스포저는 "마지막 담보 정산 이후 상대방 부도가 확정되기까지 기간(MPoR)" 동안의 가치 변동 정도로 작아진다.</p>
