@@ -1,0 +1,215 @@
+---
+title: 퀀트 공부 일기 #19 - 국소변동성 모형과 듀파이어 공식
+labels: 퀀트 공부 일기, 금융공학, 국소변동성
+---
+<p><strong>2026년 12월 31일.</strong></p>
+<p><a href="https://quantlib-diary.blogspot.com/2026/12/18.html">#18</a> 끝에 파라미터를 시장 가격에 맞추는 캘리브레이션을 다루겠다고 적었다. 헤스턴은 파라미터 다섯 개로 표면 전체를 근사하니 오차가 남는다. 오늘은 반대쪽 끝에 있는 모형을 먼저 정리한다. 결론부터 쓰면 <strong>국소변동성 모형은 변동성을 주가와 시간의 함수 σ(S, t) 로 두고, 듀파이어 공식으로 그 함수를 옵션 가격 표면에서 바로 읽어낸다.</strong> 그래서 오늘 시장의 유럽형 옵션 가격을 모두 맞춘다. 대신 내일 스마일이 어떻게 움직일지에 대해서는 시장과 다른 말을 한다. 전체 지도는 <a href="https://quantlib-diary.blogspot.com/2026/10/0.html">#0 프롤로그</a>에 있다.</p>
+<!--card:idea-->
+
+<h2>직관: 변동성을 '위치'의 함수로 두기</h2>
+<p><a href="https://quantlib-diary.blogspot.com/2026/11/13.html">#13</a>에서 본 내재변동성은 행사가 K 와 만기 T 마다 하나씩 붙은 숫자다. 블랙숄즈에 넣으면 그 옵션 하나의 시장 가격이 나오는 값이라, 변동성 '하나의 모형'이 아니라 '가격을 적는 단위'에 가깝다. 행사가 90 옵션과 110 옵션에 서로 다른 σ 를 넣는 것은 같은 주가에 두 모형을 쓰는 셈이다.</p>
+<p>모형이 하나이면서 스마일을 만들려면 방법이 둘이다. #18 의 헤스턴처럼 변동성에 따로 무작위 충격을 주거나, 오늘처럼 <strong>변동성이 주가 수준과 시간에 따라 정해진다</strong>고 두는 것이다. 주가가 내려간 자리에서는 변동성이 높고, 올라간 자리에서는 낮다고 정하면 주가지수에서 흔히 보는 왼쪽이 높은 스큐가 나온다. 확률 요인은 여전히 주가의 브라운 운동 W 하나다.</p>
+<p>코스피는 <strong>2026년 12월 28일 5,139.09</strong>로 하루에 2.05% 내렸다(아시아경제 보도). 이런 날 지수 옵션 시장에서 묻는 질문은 "지수가 여기서 더 내려가면 변동성은 얼마일까"다. 국소변동성 σ(S, t) 는 그 질문에 표 하나로 답하는 모형이다.</p>
+
+<h2>수학 1: 옵션 가격에 확률밀도가 들어 있다</h2>
+<p>듀파이어 공식을 이해하려면 먼저 브리든-리첸버거(1978)의 관계가 필요하다. 유럽형 콜 가격은 C(K, T) = e^(−rT)·E[(S_T − K)⁺] 이고, 이것을 K 로 두 번 미분하면 다음이 된다.</p>
+<pre><code>∂C/∂K   = −e^(−rT)·P(S_T &gt; K)
+∂²C/∂K² =  e^(−rT)·p(K, T)        p: 만기 T 에 S_T 의 위험중립 확률밀도</code></pre>
+<p>(S_T − K)⁺ 를 K 로 한 번 미분하면 'S_T 가 K 보다 클 때 −1' 이라는 계단 함수가 되고, 한 번 더 미분하면 K 한 점에 몰린 델타 함수가 되기 때문이다. 그래서 행사가마다 옵션 가격이 있으면 만기 분포 전체를 알 수 있다. 같은 만기의 콜 세 개(K−h, K, K+h)를 1:−2:1 로 섞은 버터플라이 가격이 h² 에 대략 밀도를 곱한 값이 되는 것이 이 관계의 숫자 버전이다.</p>
+
+<h2>수학 2: 듀파이어 공식</h2>
+<p>주가가 dS = r·S dt + σ(S, t)·S dW 를 따른다고 하자(배당 0). 블랙숄즈 편미분방정식은 오늘의 (S, t) 를 변수로 두고 만기에서 거꾸로 푸는 <strong>후방</strong> 방정식이다. 반대로 확률밀도 p(K, T) 가 시간에 따라 어떻게 퍼지는지는 <strong>전방</strong> 방정식(포커-플랑크 방정식)이 알려준다.</p>
+<pre><code>∂p/∂T = ½·∂²/∂K²[σ²(K,T)·K²·p] − ∂/∂K[r·K·p]</code></pre>
+<p>여기에 위의 p = e^(rT)·∂²C/∂K² 를 넣고 K 로 두 번 적분하면(무한대에서 가격과 기울기가 0 으로 가는 경계 조건을 쓴다) 콜 가격 자체에 대한 방정식이 나온다. 듀파이어(1994)가 이렇게 얻은 식을 σ 에 대해 풀면 다음과 같다.</p>
+<pre><code>σ²_loc(K, T) = [ ∂C/∂T + r·K·∂C/∂K ] / [ ½·K²·∂²C/∂K² ]</code></pre>
+<p>분자는 만기를 늘릴 때와 행사가를 옮길 때의 가격 변화, 분모는 위의 확률밀도다. 시장에 모든 (K, T) 의 가격이 매끄럽게 있다면 σ_loc 는 하나로 정해진다. 국소변동성 모형은 '맞춘다'기보다 표면에서 '읽어내는' 모형이고, 이것이 헤스턴과 가장 크게 다른 점이다. 같은 시기 더먼과 카니는 이항 트리를 시장 가격에 맞춰 휘게 만드는 방법(implied tree)으로 같은 아이디어를 냈다.</p>
+<p>실무에서 걸리는 곳은 분모다. 먼 행사가나 짧은 만기에서는 C 가 0 에 가까워 2차 미분이 아주 작아지고, 시장 호가의 작은 잡음이 σ_loc 에서 크게 불어난다. 그래서 보통은 가격이 아니라 내재변동성 표면을 먼저 매끄럽게 만든 뒤 같은 식을 내재변동성으로 바꿔 쓴 형태를 쓴다.</p>
+<!--card:compare-->
+
+<h2>파이썬과 QuantLib으로 확인</h2>
+<p>실제 코스피200 옵션 호가 전체를 받아 표면을 만드는 일은 일기 범위를 넘는다. 그래서 <strong>#18 의 헤스턴 모형(같은 가정값)이 만든 가격을 '가짜 시장'으로</strong> 놓았다. 정답 가격을 알고 있으니 듀파이어 공식이 그 가격을 다시 만들어내는지 확인할 수 있다. 금리는 <strong>2026년 12월 29일 CD 91일물 3.41%</strong>(한국경제 데이터센터)를 연속복리로 그대로 썼다. v₀ 는 #18 처럼 12월 17일 VKOSPI 47.39 를 제곱한 <strong>근사</strong>이고 κ, θ, ξ, ρ 는 <strong>설명용 가정값</strong>이다.</p>
+<pre><code>import numpy as np
+import QuantLib as ql
+from scipy.integrate import quad
+from scipy.optimize import brentq
+from scipy.stats import norm
+from scipy.interpolate import RegularGridInterpolator
+
+S0, r = 100.0, 0.0341                           # 지수 100 정규화, r = CD 91일물(12/29)
+v0, kappa, theta, xi, rho = 0.4739**2, 3.0, 0.30**2, 0.7, -0.7   # #18 의 헤스턴 가정값 = '가짜 시장'
+
+def cf(u, T):                                   # #18 과 같은 헤스턴 특성함수
+    b = kappa - 1j*rho*xi*u
+    d = np.sqrt(b*b + xi**2*(1j*u + u*u))
+    g = (b - d)/(b + d); e = np.exp(-d*T)
+    C = kappa*theta/xi**2*((b - d)*T - 2*np.log((1 - g*e)/(1 - g)))
+    D = (b - d)/xi**2*(1 - e)/(1 - g*e)
+    return np.exp(C + D*v0)
+
+def call(K, T, S=S0):                           # 시장 콜 가격 C(K, T)
+    F = S*np.exp(r*T); k = np.log(F/K)
+    f2 = lambda u: (np.exp(1j*u*k)*cf(u, T)/(1j*u)).real
+    f1 = lambda u: (np.exp(1j*u*k)*cf(u - 1j, T)/(1j*u)).real
+    P1, P2 = [0.5 + quad(f, 1e-8, 200, limit=500, epsabs=1e-12)[0]/np.pi for f in (f1, f2)]
+    return np.exp(-r*T)*(F*P1 - K*P2)
+
+def bs_call(K, T, sig, S=S0):
+    d1 = (np.log(S/K) + (r + sig**2/2)*T)/(sig*np.sqrt(T))
+    return S*norm.cdf(d1) - K*np.exp(-r*T)*norm.cdf(d1 - sig*np.sqrt(T))
+def iv(c, K, T, S=S0): return brentq(lambda s: bs_call(K, T, s, S) - c, 0.01, 3.0)
+
+# [1] 듀파이어 공식을 가격 격자에 직접 적용 (유한차분)
+def dupire(K, T, dK=0.5, dT=1e-3):
+    CT = (call(K, T + dT) - call(K, T - dT))/(2*dT)
+    CK = (call(K + dK, T) - call(K - dK, T))/(2*dK)
+    CKK = (call(K + dK, T) - 2*call(K, T) + call(K - dK, T))/dK**2
+    return np.sqrt((CT + r*K*CK)/(0.5*K*K*CKK)), CKK
+
+today = ql.Date(31, 12, 2026); ql.Settings.instance().evaluationDate = today
+dc = ql.Actual365Fixed()
+flat = lambda x: ql.YieldTermStructureHandle(ql.FlatForward(today, x, dc))
+spot = ql.QuoteHandle(ql.SimpleQuote(S0))
+model = ql.HestonModel(ql.HestonProcess(flat(r), flat(0.0), spot, v0, kappa, theta, xi, rho))
+ivs = ql.HestonBlackVolSurface(ql.HestonModelHandle(model))
+lvs = ql.LocalVolSurface(ql.BlackVolTermStructureHandle(ivs), flat(r), flat(0.0), spot)
+
+print("[1] 내재변동성 vs 국소변동성 (%)")
+print("    T     K   내재    듀파이어(직접)  QuantLib   위험중립밀도")
+for T in (0.25, 1.0):
+    for K in (80, 90, 100, 110, 120):
+        lv, ckk = dupire(K, T)
+        print(f"  {T:4.2f}  {K:4d}  {iv(call(K, T), K, T)*100:6.2f}   {lv*100:6.2f}        "
+              f"{lvs.localVol(T, K, True)*100:6.2f}    {np.exp(r*T)*ckk:.5f}")
+for T in (0.25, 1.0):
+    si = (iv(call(95, T), 95, T) - iv(call(105, T), 105, T))/10*100
+    sl = (dupire(95, T)[0] - dupire(105, T)[0])/10*100
+    print(f"    T={T}: 행사가 1 당 기울기  내재 {si:.3f}%p, 국소 {sl:.3f}%p, 비율 {sl/si:.2f}")
+
+# [2] 국소변동성 표를 만들고 몬테카를로로 다시 가격 매기기
+tg = np.linspace(0.02, 1.0, 50); sg = np.exp(np.linspace(np.log(40), np.log(250), 85))
+def safe_lv(t, s):                              # 짧은 만기·먼 행사가는 가격이 0 에 가까워 미분이 불안정
+    if abs(np.log(s/(S0*np.exp(r*t)))) &gt; 2.0*np.sqrt(t): return np.nan   # 대략 ±4 표준편차 밖은 계산 안 함
+    try: return lvs.localVol(t, s, True)
+    except RuntimeError: return np.nan
+tab = np.array([[safe_lv(t, s) for s in sg] for t in tg]); bad = np.isnan(tab).sum()
+for row in tab:                                 # 빈 칸은 같은 시점의 가장 가까운 값으로 채움(수평 외삽)
+    ok = np.where(~np.isnan(row))[0]; row[:] = row[ok[np.abs(np.arange(len(row))[:, None] - ok).argmin(1)]]
+f = RegularGridInterpolator((tg, np.log(sg)), tab, bounds_error=False, fill_value=None)
+print(f"\n[2] 국소변동성 표 {tab.shape[0]}x{tab.shape[1]} 계산 제외·실패 칸 {bad}개, 범위 {tab.min()*100:.1f}%~{tab.max()*100:.1f}%")
+
+def lv_mc(S_start, T, M=200_000, n=250, seed=2026):
+    rng = np.random.default_rng(seed); dt = T/n; x = np.full(M, np.log(S_start))
+    for i in range(n):
+        t = max(i*dt, 0.02)
+        sig = f(np.column_stack([np.full(M, t), np.clip(x, np.log(40), np.log(250))]))
+        x += (r - sig**2/2)*dt + sig*np.sqrt(dt)*rng.standard_normal(M)
+    return np.exp(x)
+
+print("    T     K   시장(헤스턴)  국소변동성 MC (표준오차)   MC 내재변동성")
+for T in (0.25, 1.0):
+    ST = lv_mc(S0, T); fw = np.exp(-r*T)*ST
+    print(f"  {T:4.2f}  할인한 E[S_T] = {fw.mean():.4f} (표준오차 {fw.std()/np.sqrt(len(fw)):.4f}, 이론값 100)")
+    for K in (80, 100, 120):
+        pay = np.exp(-r*T)*np.maximum(ST - K, 0)
+        print(f"  {T:4.2f}  {K:4d}   {call(K, T):8.4f}     {pay.mean():8.4f} ({pay.std()/np.sqrt(len(pay)):.4f})"
+              f"     {iv(pay.mean(), K, T)*100:6.2f}% vs {iv(call(K, T), K, T)*100:6.2f}%")
+
+# [3] 주가가 움직이면: 3개월 ATM(K=100) 콜
+T, h = 0.25, 1.0
+Su, Sd = lv_mc(S0 + h, T, seed=11), lv_mc(S0 - h, T, seed=11)
+lv_d = (np.exp(-r*T)*(np.maximum(Su - 100, 0) - np.maximum(Sd - 100, 0))).mean()/(2*h)
+hd = (call(100, T, S0 + 0.01) - call(100, T, S0 - 0.01))/0.02
+a = iv(call(100, T), 100, T); bs_d = norm.cdf((r + a*a/2)*T/(a*np.sqrt(T)))
+print(f"\n[3] ATM 콜 델타: BS(내재변동성 고정) {bs_d:.4f}, 헤스턴(분산 고정) {hd:.4f}, 국소변동성 {lv_d:.4f}")
+for S1 in (90, 110):
+    c = (np.exp(-r*T)*np.maximum(lv_mc(S1, T) - S1, 0)).mean()
+    print(f"    주가 {S1} 로 이동 후 새 ATM(K={S1}) 내재변동성: 국소변동성 {iv(c, S1, T, S1)*100:.2f}%  (오늘 K={S1}: {iv(call(S1, T), S1, T)*100:.2f}%, 오늘 ATM {a*100:.2f}%)")
+
+# [4] 헤스턴 경로에서 S_T 가 K 근처(±1)인 경로만 골라 분산 v_T 를 평균
+rng = np.random.default_rng(1); M, n = 1_000_000, 200; dt = T/n
+x = np.zeros(M); v = np.full(M, v0)
+for _ in range(n):
+    z1 = rng.standard_normal(M); z2 = rho*z1 + np.sqrt(1 - rho**2)*rng.standard_normal(M); vp = np.maximum(v, 0)
+    x += (r - vp/2)*dt + np.sqrt(vp*dt)*z1; v += kappa*(theta - vp)*dt + xi*np.sqrt(vp*dt)*z2
+ST, vT = S0*np.exp(x), np.maximum(v, 0)
+print("\n[4] 3개월: sqrt(E[v_T | S_T = K]) vs 듀파이어 국소변동성")
+for K in (80, 90, 100, 110, 120):
+    m = np.abs(ST - K) &lt; 1.0
+    print(f"    K={K:3d}: {np.sqrt(vT[m].mean())*100:6.2f}%  vs  {dupire(K, T)[0]*100:6.2f}%   (경로 {m.sum():,}개)")</code></pre>
+<p>출력(QuantLib 1.44):</p>
+<pre><code>[1] 내재변동성 vs 국소변동성 (%)
+    T     K   내재    듀파이어(직접)  QuantLib   위험중립밀도
+  0.25    80   47.05    47.13         47.13    0.01140
+  0.25    90   44.40    42.09         42.09    0.01604
+  0.25   100   41.89    37.38         37.38    0.01864
+  0.25   110   39.55    33.11         33.11    0.01767
+  0.25   120   37.43    29.54         29.54    0.01321
+  1.00    80   38.11    33.80         33.80    0.00921
+  1.00    90   36.29    31.46         31.46    0.01047
+  1.00   100   34.64    29.38         29.38    0.01112
+  1.00   110   33.15    27.54         27.54    0.01098
+  1.00   120   31.80    25.93         25.93    0.01003
+    T=0.25: 행사가 1 당 기울기  내재 0.243%p, 국소 0.451%p, 비율 1.86
+    T=1.0: 행사가 1 당 기울기  내재 0.157%p, 국소 0.196%p, 비율 1.25
+
+[2] 국소변동성 표 50x85 계산 제외·실패 칸 268개, 범위 20.2%~73.2%
+    T     K   시장(헤스턴)  국소변동성 MC (표준오차)   MC 내재변동성
+  0.25  할인한 E[S_T] = 100.0322 (표준오차 0.0463, 이론값 100)
+  0.25    80    22.4676      22.4978 (0.0400)      47.32% vs  47.05%
+  0.25   100     8.7373       8.7760 (0.0273)      42.09% vs  41.89%
+  0.25   120     1.9388       1.9537 (0.0127)      37.53% vs  37.43%
+  1.00  할인한 E[S_T] = 100.0633 (표준오차 0.0756, 이론값 100)
+  1.00    80    27.6249      27.7026 (0.0611)      38.39% vs  38.11%
+  1.00   100    15.2616      15.3463 (0.0479)      34.86% vs  34.64%
+  1.00   120     7.0957       7.1552 (0.0333)      31.96% vs  31.80%
+
+[3] ATM 콜 델타: BS(내재변동성 고정) 0.5578, 헤스턴(분산 고정) 0.6058, 국소변동성 0.5105
+    주가 90 로 이동 후 새 ATM(K=90) 내재변동성: 국소변동성 47.13%  (오늘 K=90: 44.40%, 오늘 ATM 41.89%)
+    주가 110 로 이동 후 새 ATM(K=110) 내재변동성: 국소변동성 37.58%  (오늘 K=110: 39.55%, 오늘 ATM 41.89%)
+
+[4] 3개월: sqrt(E[v_T | S_T = K]) vs 듀파이어 국소변동성
+    K= 80:  47.08%  vs   47.13%   (경로 22,651개)
+    K= 90:  42.11%  vs   42.09%   (경로 32,116개)
+    K=100:  37.38%  vs   37.38%   (경로 37,543개)
+    K=110:  33.17%  vs   33.11%   (경로 35,502개)
+    K=120:  29.55%  vs   29.54%   (경로 26,271개)</code></pre>
+<!--card:bars-->
+
+<h2>결과 읽기</h2>
+<p><strong>[1] 공식 확인.</strong> 가격을 유한차분으로 직접 미분해 넣은 값과 QuantLib 의 LocalVolSurface 가 소수 둘째 자리까지 같다. 미분 근사는 <a href="https://quantlib-diary.blogspot.com/2026/10/8-fdm.html">#8</a>의 유한차분과 같은 중앙차분이다. 마지막 열은 브리든-리첸버거로 읽은 확률밀도이고 행사가 100 근처에서 가장 높다.</p>
+<p><strong>국소변동성의 스큐가 더 가파르다.</strong> 3개월에서 내재변동성은 행사가 80 에서 120 으로 가며 47.05% 에서 37.43% 로, 국소변동성은 47.13% 에서 29.54% 로 내려간다. 95 와 105 사이 기울기는 국소가 내재의 1.86배다. 만기가 짧을 때 내재변동성은 오늘 주가에서 행사가까지 가는 길 위 국소변동성의 평균에 가깝다는 근사가 있고, 평균의 기울기는 원래 기울기의 약 절반이 되므로 '국소 기울기 ≈ 내재 기울기의 2배'라는 경험칙이 나온다. 1년에서는 그 비율이 1.25 로 줄었다.</p>
+<p><strong>[2] 표면 전체 재현.</strong> 국소변동성을 50×85 표로 만들어 보간하고 <a href="https://quantlib-diary.blogspot.com/2026/10/7.html">#7</a>의 몬테카를로로 다시 가격을 매겼다. 차이는 3개월 ATM 에서 0.0387, 표준오차의 1.4배 정도다. 같은 난수에서 할인한 E[S_T] 가 이론값 100 보다 0.0322 높게 나온 것을 보면 행사가별 차이가 같은 방향으로 나온 것은 같은 난수를 쓴 탓이 크다. 짧은 만기의 먼 행사가는 계산에서 빼고 가장 가까운 값으로 채웠는데, 위에 적은 분모 문제를 코드에서 직접 만난 것이다.</p>
+<p><strong>[4] 국소변동성의 정체.</strong> 헤스턴 경로 100만 개 중 3개월 뒤 주가가 K 근처에 온 경로만 골라 분산을 평균하면 듀파이어 값과 거의 같다(100 에서 37.38% 대 37.38%). 이것을 귀용(Gyöngy) 정리라고 한다. 국소분산은 '주가가 K 에 왔다는 조건 아래 순간 분산의 기댓값'이다. ρ 가 음수라 주가가 내려간 경로일수록 분산이 높았고, 그것이 왼쪽이 높은 국소변동성으로 남는다. 두 모형은 오늘의 만기 분포는 같지만 경로의 모양은 다르다.</p>
+
+<h2>리스크관리: 스마일이 어디로 움직이나</h2>
+<p>[3] 이 국소변동성 모형의 약점을 보여준다. 주가가 110 으로 오르면 이 모형이 말하는 새 ATM 내재변동성은 37.58% 다. 행사가에 붙은 변동성이 그대로라고 보는 스티키 스트라이크라면 39.55%, 스마일이 주가를 따라 옆으로 옮겨 간다고 보는 스티키 머니니스라면 41.89% 다. 국소변동성 모형은 주가가 오르면 스마일을 반대 방향(왼쪽)으로 미는 셈이고, 헤이건 등(2002)이 SABR 모형 논문에서 이 점을 시장에서 관찰되는 움직임과 반대라고 지적했다.</p>
+<p>이 차이는 그대로 델타에 들어간다. 같은 ATM 콜의 델타가 블랙숄즈(내재변동성 고정) 0.5578, 헤스턴(분산 고정) 0.6058, 국소변동성 0.5105 다. 국소변동성 델타가 가장 작은 것은 주가가 오르면 모형이 변동성을 내려 콜 가격 상승을 깎기 때문이다. 오늘 가격은 세 모형 모두 같지만 헤지 비율이 다르고, 내일 손익도 달라진다. 그래서 국소변동성 모형으로 가격을 매길 때는 오늘 표면을 맞췄다는 것만으로 충분하지 않고, 모형이 가정한 스마일 움직임이 헤지에 맞는지 따로 본다. 배리어처럼 경로에 민감한 상품일수록 이 차이가 커진다.</p>
+<!--card:summary-->
+
+<h2>자주 묻는 질문</h2>
+<h3>Q. 시장 가격을 다 맞추면 그걸로 끝 아닌가?</h3>
+<p>유럽형 옵션은 그렇다. 하지만 유럽형 가격은 만기별 분포만 정하고, 경로 의존 상품의 가격과 헤지 비율은 분포들을 잇는 경로의 모양에 달려 있다. [4] 처럼 헤스턴과 국소변동성은 같은 분포를 서로 다른 경로로 만든다.</p>
+<h3>Q. 국소변동성과 내재변동성은 어떻게 다른가?</h3>
+<p>내재변동성은 오늘부터 만기까지 하나의 상수로 요약한 값이고, 국소변동성은 특정 시점 특정 주가 수준에서의 순간 변동성이다. 만기가 짧을 때는 내재변동성이 오늘 주가에서 행사가까지의 국소변동성 평균에 가깝다.</p>
+<h3>Q. 그럼 실무에서는 무엇을 쓰나?</h3>
+<p>표면 전체를 정확히 맞추는 국소변동성과 스마일 움직임이 더 자연스러운 확률변동성의 장점을 섞어, 두 요소를 같이 쓰는 확률-국소변동성(SLV) 모형이 쓰인다고 알려져 있다. 기법으로서의 기초는 오늘의 듀파이어 공식과 #18 의 헤스턴이다.</p>
+
+<h2>오늘의 한 줄</h2>
+<p><strong>듀파이어 공식은 옵션 가격 표면의 기울기와 휘어짐에서 σ(S, t) 를 읽어내고, 그 결과는 '주가가 K 에 왔을 때 분산의 기댓값'이다. 오늘 표면은 완벽히 맞추지만 내일 스마일의 움직임은 시장과 다르게 본다. 오늘 몬테카를로 차이의 상당 부분이 난수 탓이었으니, 다음 일기에서는 대조변수와 대립변수로 몬테카를로 분산을 줄이는 기법을 정리할 생각이다.</strong></p>
+
+<h2>함께 보면 좋은 글</h2>
+<ul>
+<li><a href="https://quantlib-diary.blogspot.com/2026/12/18.html">퀀트 공부 일기 #18 - 헤스턴 확률변동성 모형</a></li>
+<li><a href="https://quantlib-diary.blogspot.com/2026/11/13.html">퀀트 공부 일기 #13 - 변동성 스마일과 내재변동성</a></li>
+<li><a href="https://quantlib-diary.blogspot.com/2026/10/0.html">퀀트 공부 일기 #0 - 파생상품 평가, 전체 그림부터</a></li>
+</ul>
+
+<h2>참고한 자료</h2>
+<ul>
+<li><a href="https://datacenter.hankyung.com/rates-bonds">한국경제 데이터센터 - 채권·금리 (2026.12.29 거래일, CD 91일물 3.41%)</a></li>
+<li><a href="https://view.asiae.co.kr/article/2026122815494349554">아시아경제 - 코스피, 개인 순매도에 2%대 급락 (2026.12.28, 5,139.09)</a></li>
+<li><a href="https://www.risk.net/derivatives/equity-derivatives/1500211/pricing-with-a-smile">Dupire (1994), Pricing with a Smile, Risk</a></li>
+<li><a href="https://econpapers.repec.org/RePEc:ucp:jnlbus:v:51:y:1978:i:4:p:621-51">Breeden &amp; Litzenberger (1978), Prices of State-Contingent Claims Implicit in Option Prices, Journal of Business 51(4)</a></li>
+<li><a href="https://wilmott.com/?p=3482">Hagan, Kumar, Lesniewski &amp; Woodward (2002), Managing Smile Risk, Wilmott</a></li>
+</ul>
+

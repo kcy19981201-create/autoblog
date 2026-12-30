@@ -1,0 +1,32 @@
+{
+ "style": "pro",
+ "theme": "navy",
+ "cards": [
+  {"name": "cover", "type": "cover", "tag": "QUANT DIARY #19", "title": "국소변동성 모형\n**가격 표면에서 변동성을 읽는다**", "subtitle": "듀파이어 공식으로 σ(S, t) 를 구하고 시장 스마일을 그대로 재현한다", "chips": ["Local Vol", "Dupire", "Smile Dynamics"]},
+  {"name": "idea", "type": "points", "tag": "KEY IDEA", "title": "국소변동성의 네 가지 요점", "points": [
+   {"t": "σ(S, t)", "d": "변동성은 주가와 시간의 함수"},
+   {"t": "확률밀도", "d": "∂²C/∂K² 에 만기 분포가 있다"},
+   {"t": "듀파이어 공식", "d": "가격 표면에서 σ 를 바로 계산"},
+   {"t": "한계", "d": "스마일 움직임은 시장과 다르다"}
+  ]},
+  {"name": "compare", "type": "compare", "tag": "MODEL COMPARISON", "title": "헤스턴 vs 국소변동성", "headers": ["항목", "헤스턴", "국소변동성"], "rows": [
+   ["변동성", "확률과정", "S, t 의 함수"],
+   ["위험 요인", "2개", "1개"],
+   ["시장 재현", "근사", "유럽형 전부"],
+   ["파라미터", "5개", "표면 전체"]
+  ], "tip": "예시 금리: 12/29 CD 91일물 3.41%"},
+  {"name": "bars", "type": "bars", "tag": "EXAMPLE", "title": "3개월 변동성: 내재 vs 국소 (가정)", "items": [
+   {"label": "K=80 내재", "value": 47.05, "display": "47.05%"},
+   {"label": "K=80 국소", "value": 47.13, "display": "47.13%"},
+   {"label": "K=120 내재", "value": 37.43, "display": "37.43%"},
+   {"label": "K=120 국소", "value": 29.54, "display": "29.54%"}
+  ], "takeaway": "국소변동성의 스큐가 약 2배 가파르다", "note": "* #18 헤스턴 가정값으로 만든 가상 시장, 지수 100 정규화"},
+  {"name": "summary", "type": "check", "tag": "SUMMARY", "title": "오늘 정리", "items": [
+   "듀파이어 값 = QuantLib 값",
+   "MC 재가격 차이는 표준오차 2배 이내",
+   "국소분산 = E[v_T | S_T = K]",
+   "ATM 콜 델타 0.5105, 가장 작다",
+   "주가 상승 시 스마일이 왼쪽으로"
+  ], "tip": "다음 일기: 대조변수와 대립변수"}
+ ]
+}
